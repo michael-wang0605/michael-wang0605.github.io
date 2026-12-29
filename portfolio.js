@@ -9,7 +9,6 @@
   const message = document.getElementById('portfolio-message');
   const content = document.getElementById('portfolio-content');
   const lock = document.getElementById('portfolio-lock');
-  const cv = document.getElementById('portfolio-cv');
   const heading = document.querySelector('.portfolio-fallback-title');
   const main = document.querySelector('.portfolio-main');
   let section = root.dataset.portfolioSection || 'portfolio';
@@ -70,10 +69,6 @@
     busy = false;
     form.hidden = false;
     lock.hidden = true;
-    if (cv) {
-      cv.hidden = true;
-      cv.removeAttribute('href');
-    }
     root.dataset.state = 'locked';
     root.setAttribute('aria-label', 'Private portfolio');
     resetScene();
@@ -97,10 +92,6 @@
     root.dataset.state = 'unlocked';
     root.setAttribute('aria-label', 'Portfolio collection');
     content.hidden = false;
-    if (cv) {
-      cv.setAttribute('href', 'michael-wang-cv.pdf');
-      cv.hidden = false;
-    }
     disposeView = window.MWPortfolioRenderer.render(content, data, { section, entryId, assetUrl: session.assetUrl, lockButton: lock });
     main.scrollTop = 0;
     message.textContent = '';

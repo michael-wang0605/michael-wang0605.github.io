@@ -85,10 +85,6 @@
   display: none !important;
 }
 
-.portfolio-page #portfolio-cv[hidden] {
-  display: none !important;
-}
-
 .portfolio-password-form {
   display: flex;
   align-items: center;

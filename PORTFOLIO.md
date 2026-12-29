@@ -75,11 +75,7 @@ was checked. Award wording conflicts and missing evidence are recorded in
 Birth and childhood identifiers were removed from the portfolio timeline. Raw
 CV / old HTML downloads were replaced by sanitized text references. Originals
 remain backed up outside the website. Photo metadata was stripped with identical
-decoded pixels. The portfolio header shows the existing `michael-wang-cv.pdf`
-link after a successful unlock and hides it again on lock. This controls the
-link's visibility; the existing public PDF is not password-protected.
-Existing public CV files used by unrelated pages are unchanged and need a
-separate privacy review; this task does not rewrite public files or Git history.
+decoded pixels. The site no longer hosts a CV or links to one.
 
 ## Local rebuild and checks
 
