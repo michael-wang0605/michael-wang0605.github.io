@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const sections = ['work', 'research', 'side-quests', 'life', 'archive'];
+  const sections = ['work', 'research', 'side-quests', 'life'];
   const label = id => id === 'side-quests' ? 'side quests' : id;
   const years = value => [...new Set(String(value || '').match(/\b(?:19|20)\d{2}\b/g) || [])].join('–');
   const page = id => id === 'portfolio' ? 'portfolio.html' : `portfolio-${id}.html`;
@@ -129,34 +129,64 @@
     parent.append(heading);
   }
 
-  function entryList(parent, entries, section) {
-    if (!entries.length) {
-      parent.append(el('p', 'archive-empty', 'Nothing collected here yet.'));
-      return;
-    }
-    const list = el('ol', `archive-entries${section === 'archive' || section === 'side-quests' ? ' archive-compact' : ''}${section === 'research' ? ' archive-research' : ''}${section === 'side-quests' ? ' archive-quests' : ''}`);
-    for (const [number, entry] of entries.entries()) {
-      const row = el('li');
-      const anchor = entry.inline ? el('div', 'archive-entry-link archive-inline-entry') : link('', entryPage(entry.id), 'archive-entry-link');
-      const index = el('span', 'archive-entry-meta', years(entry.date));
-      if (section === 'work' || section === 'research') {
-        index.textContent = '';
-        index.append(el('span', 'archive-entry-number', String(number + 1).padStart(2, '0') + ' /'), el('span', '', years(entry.date)));
+  const tag = entry => [entry.kind, years(entry.date)].filter(Boolean).join(' · ');
+
+  // A list of names. The active name decides which object and caption are shown.
+  function collection(parent, groups, data, assetUrl) {
+    const list = el('div', 'portfolio-index');
+    const records = [];
+    for (const group of groups) {
+      if (group.title) list.append(el('h2', 'portfolio-group', ':: ' + group.title));
+      const names = el('ul', 'portfolio-names');
+      for (const entry of group.entries) {
+        const row = el('li');
+        const anchor = link('', entryPage(entry.id), 'archive-entry-link');
+        anchor.append(el(group.title ? 'h3' : 'h2', 'archive-entry-title', entry.title), el('p', 'portfolio-label', tag(entry)), el('p', 'portfolio-line', entry.summary));
+        row.append(anchor);
+        names.append(row);
+        records.push({ entry, row, anchor });
       }
-      if (entry.status && section !== 'side-quests') index.append(el('span', 'archive-entry-status', entry.status));
-      const copy = el('div', 'archive-entry-copy');
-      copy.append(el('h2', '', entry.title));
-      if (entry.kind && !entry.secondary) copy.append(el('span', 'archive-entry-kind', entry.kind));
-      copy.append(el('p', '', entry.summary));
-      if (entry.signal) copy.append(el('span', 'archive-entry-signal', entry.signal));
-      const arrow = el('span', 'archive-arrow', '→');
-      arrow.setAttribute('aria-hidden', 'true');
-      anchor.append(index, copy);
-      if (!entry.inline) anchor.append(arrow);
-      row.append(anchor);
-      list.append(row);
+      list.append(names);
     }
-    parent.append(list);
+    const caption = el('div', 'portfolio-caption');
+    caption.setAttribute('aria-hidden', 'true');
+    parent.append(list, caption);
+    if (!records.length) return () => {};
+    let active = null, pointing = false;
+    const show = record => {
+      if (active === record) return;
+      if (active) delete active.row.dataset.active;
+      active = record;
+      record.row.dataset.active = 'true';
+      caption.replaceChildren(el('p', '', record.entry.summary), el('p', 'portfolio-caption-meta', record.entry.signal || ''));
+      const position = records.indexOf(record);
+      present(record.entry, assetUrl, [1, 2, -1, 3].map(step => records[position + step]?.entry.object));
+    };
+    for (const record of records) {
+      record.anchor.addEventListener('pointerenter', event => { if (event.pointerType === 'touch') return; pointing = true; show(record); });
+      record.anchor.addEventListener('focus', () => show(record));
+    }
+    list.addEventListener('pointerleave', () => { pointing = false; });
+    // Without a pointer on the list, the name nearest the reading line leads.
+    const main = document.querySelector('.portfolio-main');
+    const follow = () => {
+      if (pointing || !main.scrollHeight) return;
+      const range = main.scrollHeight - main.clientHeight, box = main.getBoundingClientRect();
+      const line = box.top + box.height * (range > 0 ? .12 + .8 * main.scrollTop / range : 0);
+      let nearest = records[0], distance = Infinity;
+      for (const record of records) {
+        const area = record.row.getBoundingClientRect(), gap = Math.abs(area.top + area.height / 2 - line);
+        if (gap < distance) { distance = gap; nearest = record; }
+      }
+      show(nearest);
+    };
+    main?.addEventListener('scroll', follow, { passive: true });
+    show(records[0]);
+    return () => main?.removeEventListener('scroll', follow);
+  }
+
+  function present(entry, assetUrl, warm = []) {
+    window.MWPortfolioObject?.show(entry.object, { url: entry.objectAsset ? assetUrl(entry.objectAsset) : undefined, warm });
   }
 
   function render(container, data, { section = 'portfolio', entryId, assetUrl, lockButton }) {
@@ -165,6 +195,8 @@
     const entry = section === 'entry' ? data.entries.find(item => item.id === entryId) : null;
     const activeSection = entry?.section || section;
     container.dataset.view = section;
+    document.body.dataset.portfolioView = section;
+    let release = () => {};
     const top = el('div', 'archive-view-top');
     top.id = 'portfolio-view-top';
     container.append(top);
@@ -192,77 +224,31 @@
     lockButton.replaceChildren(icon, el('span', 'archive-lock-label', 'lock'));
     toolbar.append(nav, lockButton);
     container.append(toolbar);
+    // Names pass under the section links, so the links gain a backing once the page moves.
+    const main = document.querySelector('.portfolio-main');
+    const shade = () => { toolbar.dataset.scrolled = String(main.scrollTop > 12); };
+    main?.addEventListener('scroll', shade, { passive: true });
 
-    if (section === 'portfolio') {
-      header(container, '', 'portfolio', data.introduction);
-      if (data.credentialLine) container.append(el('p', 'archive-credentials', data.credentialLine));
-      const index = el('ol', 'archive-section-index');
-      sections.forEach((id, number) => {
-        const row = el('li');
-        const anchor = link('', page(id));
-        const text = el('div', 'archive-section-copy');
-        text.append(el('h2', '', label(id)), el('p', '', data.sections[id].description.split(/\n\s*\n/)[0]));
-        const detail = el('span', 'archive-section-count', '→');
-        detail.setAttribute('aria-hidden', 'true');
-        anchor.append(el('span', 'archive-number', String(number + 1).padStart(2, '0')), text, detail);
-        row.append(anchor);
-        index.append(row);
-      });
-      container.append(index);
-    } else if (sections.includes(section)) {
-      header(container, '', label(section), data.sections[section].description);
+    if (section === 'portfolio' || sections.includes(section)) {
+      const index = section === 'portfolio';
+      header(container, '', label(section), index ? data.introduction : data.sections[section].description);
+      const find = ids => ids.map(id => data.entries.find(item => item.id === id)).filter(Boolean);
       const entries = data.entries.filter(item => item.section === section);
-      if (section === 'life' && data.sections.life.groups?.length) {
-        const jumps = el('nav', 'archive-jumps');
-        jumps.setAttribute('aria-label', 'Life collections');
-        if (data.sections.life.blocks?.length) jumps.append(link('photographs', '#portfolio-photographs'));
-        data.sections.life.groups.forEach((group, index) => jumps.append(link(group.title, '#portfolio-life-' + index)));
-        container.append(jumps);
-      }
-      if (data.sections[section].blocks?.length) {
-        const introduction = el('div', 'archive-section-media');
-        introduction.id = 'portfolio-photographs';
-        renderBlocks(introduction, data.sections[section].blocks, data, assetUrl);
-        container.append(introduction);
-      }
-      if (section === 'life' && data.sections.life.groups?.length) {
-        for (const [index, group] of data.sections.life.groups.entries()) {
-          const records = (group.entries || []).map(id => data.entries.find(item => item.id === id)).filter(Boolean);
-          if (!records.length) continue;
-          const collection = el('section', 'archive-life-group');
-          collection.id = 'portfolio-life-' + index;
-          collection.append(el('h2', '', group.title));
-          entryList(collection, records);
-          container.append(collection);
-        }
-      } else if (section === 'archive') {
-        entryList(container, entries.filter(item => !item.reference), section);
-        const references = entries.filter(item => item.reference);
-        if (references.length) {
-          const shelf = el('details', 'archive-reference-shelf');
-          shelf.append(el('summary', '', 'documents & earlier versions'));
-          entryList(shelf, references, section);
-          container.append(shelf);
-        }
-      } else {
-        entryList(container, entries.filter(item => !item.secondary), section);
-        const secondary = entries.filter(item => item.secondary);
-        if (secondary.length) {
-          container.append(el('h2', 'archive-subheading', 'working papers'));
-          entryList(container, secondary, section);
-        }
-      }
+      const groups = index ? [{ entries: find(data.featured || []) }]
+        : data.sections[section].groups?.length ? data.sections[section].groups.map(group => ({ title: group.title, entries: find(group.entries) }))
+          : [{ entries }];
+      release = collection(container, groups.filter(group => group.entries.length), data, assetUrl);
     } else if (entry) {
-      const layout = el('div', 'archive-reading-layout');
+      present(entry, assetUrl);
       const reading = el('div', 'archive-reading-copy');
-      const rail = el('aside', 'archive-reading-rail');
-      const back = link('← all ' + label(entry.section), page(entry.section), 'archive-back');
-      reading.append(back);
-      header(reading, [entry.kind || label(entry.section), years(entry.date), entry.status].filter(Boolean).join(' · '), entry.title, entry.summary);
-      if (entry.signal) reading.append(el('p', 'archive-entry-signal archive-detail-signal', entry.signal));
-      if (entry.metadata?.length) {
+      reading.append(link('← ' + label(entry.section), page(entry.section), 'archive-back'));
+      header(reading, entry.kind, entry.title, entry.summary);
+      const facts = [...entry.metadata || []];
+      if (entry.date) facts.push({ label: 'year', value: years(entry.date) });
+      if (entry.status && !facts.some(item => item.label === 'status')) facts.push({ label: 'status', value: entry.status.toLowerCase() });
+      if (facts.length) {
         const metadata = el('dl', 'archive-metadata');
-        entry.metadata.forEach(item => {
+        facts.forEach(item => {
           const pair = el('div');
           pair.append(el('dt', '', item.label), el('dd', '', item.value));
           metadata.append(pair);
@@ -270,45 +256,29 @@
         reading.append(metadata);
       }
       const article = el('article', 'archive-article');
-      const headings = entry.blocks.filter(block => block.type === 'heading');
-      if (headings.length > 3) {
-        const contents = el('details', 'archive-contents');
-        contents.open = false;
-        contents.append(el('summary', '', 'on this page'));
-        const links = el('nav');
-        links.setAttribute('aria-label', 'On this page');
-        headings.forEach((block, number) => links.append(link(block.text, '#portfolio-part-' + number)));
-        contents.append(links);
-        rail.append(contents);
-      }
       renderBlocks(article, entry.blocks, data, assetUrl);
-      article.querySelectorAll('h2').forEach((node, number) => { node.id = 'portfolio-part-' + number; });
       reading.append(article);
-      const siblings = data.entries.filter(item => item.section === entry.section);
+      const order = (data.sections[entry.section].groups || []).flatMap(group => group.entries);
+      const siblings = order.length ? order.map(id => data.entries.find(item => item.id === id)).filter(Boolean) : data.entries.filter(item => item.section === entry.section);
       const position = siblings.findIndex(item => item.id === entry.id);
       const next = el('nav', 'archive-adjacent');
       next.setAttribute('aria-label', 'Other entries');
       if (position > 0) {
         const previous = link('', entryPage(siblings[position - 1].id));
-        previous.append(el('span', '', '← previous'), el('strong', '', siblings[position - 1].title));
+        previous.append(el('span', '', 'previous'), el('strong', '', siblings[position - 1].title));
         next.append(previous);
       }
-      if (position < siblings.length - 1) {
+      if (position >= 0 && position < siblings.length - 1) {
         const following = link('', entryPage(siblings[position + 1].id));
-        following.append(el('span', '', 'next →'), el('strong', '', siblings[position + 1].title));
+        following.append(el('span', '', 'next'), el('strong', '', siblings[position + 1].title));
         next.append(following);
       }
       reading.append(next);
-      if (headings.length > 3) layout.append(rail);
-      layout.append(reading);
-      container.append(layout);
+      container.append(reading);
     } else {
       header(container, 'portfolio', 'entry unavailable', 'This entry is not in this collection.');
       container.append(link('← return to the collection', page('portfolio'), 'archive-back'));
     }
-    const footer = el('footer', 'archive-footer');
-    footer.append(link('↑ back to top', '#portfolio-view-top'));
-    container.append(footer);
     if (typeof nav.clientWidth === 'number') {
       nav.scrollLeft = previousNavScroll;
       const active = Array.from(nav.children).find(node => node.getAttribute('aria-current') === 'page');
@@ -316,6 +286,8 @@
       if (active && active.offsetLeft + active.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = active.offsetLeft + active.offsetWidth - nav.clientWidth;
     }
     return () => {
+      release();
+      main?.removeEventListener('scroll', shade);
       container.querySelectorAll('audio, video').forEach(player => { player.pause(); player.removeAttribute('src'); player.load(); });
       container.replaceChildren();
     };

@@ -14,7 +14,7 @@
   let section = root.dataset.portfolioSection || 'portfolio';
   let entryId = new URL(window.location.href).searchParams.get('entry');
   let currentUrl = new URL(window.location.href);
-  const routes = new Map(['portfolio', 'work', 'research', 'side-quests', 'life', 'archive', 'entry'].map(id => [
+  const routes = new Map(['portfolio', 'work', 'research', 'side-quests', 'life', 'entry'].map(id => [
     new URL(id === 'portfolio' ? 'portfolio.html' : `portfolio-${id}.html`, currentUrl).pathname, id,
   ]));
   const scrollPositions = new Map();

@@ -2,7 +2,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { createCipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
 
-export const SECTIONS = ['work', 'research', 'side-quests', 'life', 'archive'];
+export const SECTIONS = ['work', 'research', 'side-quests', 'life'];
 export const AAD = 'michael-w-archive-v2';
 export const ITERATIONS = 600000;
 const MEDIA_TYPES = new Set([
@@ -60,9 +60,12 @@ export function validateArchive(data) {
     if (entry.date && !/^\d{4}(?:–\d{4})?$/.test(entry.date)) throw new Error('Entry dates must contain years only.');
     if (entry.status && !['Current', 'Previously', 'Operationally passive'].includes(entry.status)) throw new Error('Unknown experience status.');
     if (entry.signal !== undefined) requireText(entry.signal, 'Entry signal');
+    if (entry.object !== undefined && !/^[a-z]+$/.test(entry.object)) throw new Error('Entry objects must name a shape.');
+    if (entry.objectAsset !== undefined) asset(entry.objectAsset);
     if (!Array.isArray(entry.blocks)) throw new Error('Entry blocks must be an array.');
     validateBlocks(entry.blocks);
   }
+  if (data.featured !== undefined && (!Array.isArray(data.featured) || data.featured.some(id => !ids.has(id)))) throw new Error('Featured items must reference existing entries.');
   for (const section of Object.values(data.sections)) {
     if (section.blocks) {
       if (!Array.isArray(section.blocks)) throw new Error('Section blocks must be an array.');

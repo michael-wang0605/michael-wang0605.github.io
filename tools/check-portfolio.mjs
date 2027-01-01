@@ -161,7 +161,7 @@ try {
   await mkdir(publicRoot);
   await writeFile(join(privateRoot, 'note.txt'), 'private attachment sentinel');
   await writeFile(join(privateRoot, 'photo.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1kAAAAASUVORK5CYII=', 'base64'));
-  const sections = Object.fromEntries(['work', 'research', 'side-quests', 'life', 'archive'].map(id => [id, { description: `Private ${id} description.` }]));
+  const sections = Object.fromEntries(['work', 'research', 'side-quests', 'life'].map(id => [id, { description: `Private ${id} description.` }]));
   const fixture = { format: 'mw-archive', version: 1, introduction: 'Private introduction.', sections,
     entries: Object.keys(sections).map((section, index) => ({ id: `e${index}`, section, title: `Private ${section} title`, summary: 'Private summary.', date: '2026', kind: 'test record',
       metadata: [{ label: 'test', value: 'private metadata' }], blocks: [{ type: 'paragraph', text: '<script>private text, never executable</script>' }] })),
@@ -331,7 +331,7 @@ try {
   app.cleanup();
   console.log('PASS public-page exit, exact route boundaries, pagehide, late-unlock cancellation, interrupted departure, and reduced motion');
 
-  for (const section of ['portfolio', 'work', 'research', 'side-quests', 'life', 'archive', 'entry']) {
+  for (const section of ['portfolio', 'work', 'research', 'side-quests', 'life', 'entry']) {
     const filename = section === 'portfolio' ? 'portfolio.html' : `portfolio-${section}.html`;
     const html = await source(filename);
     assert.ok(html.includes(`data-portfolio-section="${section}"`));
@@ -341,6 +341,7 @@ try {
     assert.ok(html.indexOf('src="portfolio-renderer.js') < html.indexOf('src="portfolio.js'));
     assert.ok(html.indexOf('src="portfolio.js') < html.indexOf('src="portfolio-background.js'));
     assert.match(html, /id="portfolio-background-canvas"/);
+    assert.doesNotMatch(html, /cv\.pdf|>cv</);
     assert.doesNotMatch(html, /<a[^>]*>summary<\/a>/);
     assert.doesNotMatch(html, /ascii-art|ascii-magic\/runtime\/ascii\.js/);
     assert.match(html, /<input\b[^>]*id="portfolio-password"[^>]*\bdisabled\b/);
@@ -351,7 +352,7 @@ try {
   const redirect = await source('life.html');
   assert.match(redirect, /url=portfolio-life\.html/);
   assert.doesNotMatch(redirect, /life-events|<time\b/);
-  for (const filename of ['index.html', 'interests.html', 'manifesto.html', 'contact.html']) assert.doesNotMatch(await source(filename), /href="life\.html"/);
+  for (const filename of ['index.html', 'interests.html', 'manifesto.html', 'contact.html']) assert.doesNotMatch(await source(filename), /href="life\.html"|cv\.pdf|>cv</);
   console.log('PASS protected direct-entry shells, public menus, and the legacy Life redirect');
 
   if (process.argv[2]) {
@@ -359,7 +360,7 @@ try {
     const real = await harness(encryptArchive(collection, password));
     await real.mount();
     await real.session().unlock(password);
-    for (const section of ['portfolio', 'work', 'research', 'side-quests', 'life', 'archive']) {
+    for (const section of ['portfolio', 'work', 'research', 'side-quests', 'life']) {
       const mounted = await real.mount(section);
       assert.equal(mounted.root.dataset.state, 'unlocked');
       assert.equal(mounted.content.querySelectorAll('h1')[0].textContent, section === 'side-quests' ? 'side quests' : section);
@@ -384,7 +385,7 @@ try {
     assert.equal(missing.content.textContent, '');
     assert.equal(real.urls.size, 0);
     real.cleanup();
-    console.log(`PASS private source: six collection views, all ${collection.entries.length} entries, media, fragment navigation, missing entries, and lock cleanup`);
+    console.log(`PASS private source: five collection views, all ${collection.entries.length} entries, media, fragment navigation, missing entries, and lock cleanup`);
   }
 } finally {
   // Only remove the freshly created test directory in the OS temporary folder.
